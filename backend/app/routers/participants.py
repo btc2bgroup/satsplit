@@ -1,7 +1,7 @@
 import logging
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 logger = logging.getLogger(__name__)
 from sqlalchemy import select
@@ -12,7 +12,7 @@ from app.database import get_session
 from app.limiter import limiter
 from app.models import Participant
 from app.schemas import JoinRequest, JoinResponse, ParticipantOut, UpdateStatusRequest
-from app.services import bill_service
+from app.services import bill_service, receipt_service
 from app.services.lnurl import LnurlError
 
 router = APIRouter(prefix="/api")
@@ -25,7 +25,12 @@ async def join_bill(request: Request, short_code: str, body: JoinRequest, sessio
     if not bill:
         raise HTTPException(404, detail="Bill not found")
     try:
-        participant = await bill_service.join_bill(session, bill, body.name)
+        if bill.items:
+            participant = await receipt_service.join_receipt(
+                session, bill, body.name, body.claims or [], body.participant_id
+            )
+        else:
+            participant = await bill_service.join_bill(session, bill, body.name)
     except ValueError as e:
         logger.warning("Join bill %s failed: %s", short_code, e)
         raise HTTPException(400, detail=str(e))
@@ -48,6 +53,32 @@ async def get_participant(request: Request, short_code: str, participant_id: uui
     if not participant:
         raise HTTPException(404, detail="Participant not found")
     return participant
+
+
+@router.delete("/bills/{short_code}/participants/{participant_id}", status_code=204)
+@limiter.limit(settings.rate_limit)
+async def release_participant(
+    request: Request,
+    short_code: str,
+    participant_id: uuid.UUID,
+    x_host_token: str = Header(default=""),
+    session: AsyncSession = Depends(get_session),
+):
+    """Drop an unpaid guest from a receipt so others can claim their items."""
+    bill = await bill_service.get_bill_by_code(session, short_code)
+    if not bill:
+        raise HTTPException(404, detail="Bill not found")
+    if not receipt_service.is_host(bill, x_host_token):
+        raise HTTPException(403, detail="Only the host can do this")
+    try:
+        released = await receipt_service.release_participant(session, bill, participant_id)
+    except ValueError as e:
+        raise HTTPException(400, detail=str(e))
+    except LnurlError as e:
+        logger.warning("Release participant %s failed: %s", participant_id, e)
+        raise HTTPException(422, detail=str(e))
+    if not released:
+        raise HTTPException(404, detail="Participant not found")
 
 
 @router.patch("/bills/{short_code}/participants/{participant_id}/status", response_model=ParticipantOut)

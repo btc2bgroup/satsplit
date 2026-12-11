@@ -1,8 +1,8 @@
 import type { BillStatus } from "../api";
 
 export default function ProgressBar({ status }: { status: BillStatus }) {
-  const joinedPct = (status.joined / status.num_people) * 100;
-  const paidPct = (status.paid / status.num_people) * 100;
+  const joinedPct = (status.joined / (status.num_people ?? 1)) * 100;
+  const paidPct = (status.paid / (status.num_people ?? 1)) * 100;
 
   return (
     <div className="space-y-3">

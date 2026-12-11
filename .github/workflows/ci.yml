@@ -155,7 +155,7 @@ jobs:
       # Only the route-mocked specs run here. e2e/bill-flow.spec.ts drives a live backend
       # and resolves a real lightning address, so it is not reproducible on CI.
       - name: Run end-to-end tests
-        run: npx playwright test e2e/verify-flow.spec.ts
+        run: npx playwright test e2e/verify-flow.spec.ts e2e/receipt-flow.spec.ts
 
       - uses: actions/upload-artifact@v4
         if: failure()

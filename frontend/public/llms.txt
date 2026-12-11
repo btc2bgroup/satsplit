@@ -33,10 +33,13 @@
 - **Does SatSplit hold the money?** No. Payments go directly to the bill creator's Lightning address. SatSplit is non-custodial.
 - **What wallets work?** Any Lightning wallet that can pay a BOLT11 invoice — Wallet of Satoshi, Phoenix, Breez, Zeus, Alby, Cash App, Strike, etc.
 - **Can I split in dollars / euros?** Yes. Bills can be denominated in fiat and converted to sats at the time of payment.
+- **Can everyone pay for what they ordered?** Yes. Take a photo of the receipt and share the link. Each person picks their items and pays for those, plus their part of the tax and tip.
+- **What happens to my receipt photo?** It is read by an outside AI service and stored with the bill, so everyone with the link can check it. Location data is removed before the photo leaves your phone.
 
 ## Pages
 
 - [Home / Create a bill](https://satsplit.app/): Create a new shared bill.
+- [Scan a receipt](https://satsplit.app/receipt): Split a receipt by item from a photo.
 - [About](https://satsplit.app/about): How SatSplit works and why Lightning.
 - [Stats](https://satsplit.app/stats): Public usage metrics.
 

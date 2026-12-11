@@ -105,7 +105,21 @@ async def join_bill(session: AsyncSession, bill: Bill, name: str) -> Participant
     share_fiat = round(float(bill.amount) / bill.num_people, 2)
     share_msats = await exchange.fiat_to_msats(share_fiat, bill.currency)
 
-    # Resolve LNURL and fetch invoice
+    participant = Participant(
+        id=uuid.uuid4(),
+        bill_id=bill.id,
+        name=name,
+        share_amount_fiat=share_fiat,
+        **await request_invoice(bill, name, share_msats),
+    )
+    session.add(participant)
+    await session.commit()
+    await session.refresh(participant)
+    return participant
+
+
+async def request_invoice(bill: Bill, name: str, share_msats: int) -> dict:
+    """Fetch an invoice from the bill's lightning address, as Participant column values."""
     lnurl_data = await lnurl.resolve_lightning_address(bill.lightning_address)
 
     if share_msats < lnurl_data["min_sendable"] or share_msats > lnurl_data["max_sendable"]:
@@ -126,21 +140,13 @@ async def join_bill(session: AsyncSession, bill: Bill, name: str) -> Participant
         invoice_data.get("verify"), lnurl_data["callback"], bill.lightning_address
     )
 
-    participant = Participant(
-        id=uuid.uuid4(),
-        bill_id=bill.id,
-        name=name,
-        share_amount_msats=share_msats,
-        share_amount_fiat=share_fiat,
-        bolt11_invoice=invoice_data["pr"],
-        payment_hash=payment_hash,
-        verify_url=verify_url,
-        status="invoice_created",
-    )
-    session.add(participant)
-    await session.commit()
-    await session.refresh(participant)
-    return participant
+    return {
+        "share_amount_msats": share_msats,
+        "bolt11_invoice": invoice_data["pr"],
+        "payment_hash": payment_hash,
+        "verify_url": verify_url,
+        "status": "invoice_created",
+    }
 
 
 async def update_participant_status(
