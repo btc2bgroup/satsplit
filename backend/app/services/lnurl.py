@@ -42,7 +42,7 @@ async def resolve_lightning_address(address: str) -> dict:
         "callback": data["callback"],
         "min_sendable": data["minSendable"],
         "max_sendable": data["maxSendable"],
-        "comment_length": data.get("commentAllowed", 0),
+        "comment_length": data.get("commentAllowed") or 0,
     }
 
 
