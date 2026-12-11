@@ -5,6 +5,7 @@ gap SQLite leaves: type strictness on the wire. CI runs them in the migrations j
 which already has a Postgres service.
 """
 
+import asyncio
 import os
 import uuid
 from datetime import datetime, timezone
@@ -16,7 +17,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.models import Base, Bill, Participant
-from app.services import bill_service
+from app.schemas import ItemClaimIn, ReceiptBillCreate
+from app.services import bill_service, receipt_service
 
 DATABASE_URL = os.environ.get("GD_TEST_DATABASE_URL")
 
@@ -127,3 +129,39 @@ async def test_unsettled_leaves_verified_at_null(pg_session):
     stored = result.scalar_one()
     assert stored.last_verify_check_at is not None
     assert stored.last_verify_check_at <= datetime.now(timezone.utc)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("names", [("Alice", "Bob"), ("Alice", "alice")])
+async def test_concurrent_claims_never_oversell_or_share_a_name(pg_session, mock_lnurl, mock_exchange, names):
+    """SQLite ignores FOR UPDATE, so only Postgres shows whether the lock works."""
+    data = ReceiptBillCreate(
+        currency="EUR",
+        lightning_address="test@example.com",
+        items=[{"name": "Nachos", "total_price": 10}, {"name": "Beer", "total_price": 5}],
+    )
+    bill = await receipt_service.create_receipt_bill(pg_session, data, b"\xff\xd8\xff")
+    assert await receipt_service.get_photo(pg_session, bill) == b"\xff\xd8\xff"
+    # Same item under two names, or two items under one name: either way only one may win.
+    same_name = names[0].lower() == names[1].lower()
+    items = (bill.items[0], bill.items[1] if same_name else bill.items[0])
+
+    both_ready = asyncio.Barrier(2) if hasattr(asyncio, "Barrier") else None
+    original = bill_service.request_invoice
+
+    async def wait_for_both(*args):
+        if both_ready:
+            await both_ready.wait()
+        return await original(*args)
+
+    sessions = async_sessionmaker(pg_session.bind, expire_on_commit=False)
+
+    async def join(name, item):
+        async with sessions() as session:
+            own = await bill_service.get_bill_by_code(session, bill.short_code)
+            return await receipt_service.join_receipt(session, own, name, [ItemClaimIn(item_id=item.id)])
+
+    with patch("app.services.bill_service.request_invoice", wait_for_both):
+        results = await asyncio.gather(*map(join, names, items), return_exceptions=True)
+
+    assert sorted(type(r).__name__ for r in results) == ["Participant", "ValueError"]

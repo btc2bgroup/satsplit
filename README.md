@@ -64,9 +64,34 @@ All backend settings use the `GD_` env prefix (see `backend/app/config.py`).
 | `GD_LNURL_VERIFY_ENABLED` | Enable LUD-21 payment verification | `true` |
 | `GD_LNURL_VERIFY_TIMEOUT` | Timeout for verify requests in seconds | `10` |
 | `GD_LNURL_VERIFY_MIN_INTERVAL` | Minimum seconds between verify checks per participant | `3` |
+| `GD_ONEMIN_API_KEY` | [1min.AI](https://1min.ai) API key for reading receipt photos | (empty) |
+| `GD_ANTHROPIC_API_KEY` | Claude API key, used when no 1min.AI key is set | (empty) |
+| `GD_RECEIPT_MODEL` | Model that reads receipts | 1min.AI: `qwen3.7-flash`, Claude: `claude-opus-5-5` |
+| `GD_RECEIPT_RETRY_MODEL` | Model for the second reading | 1min.AI: `us.anthropic.claude-haiku-5-5`, Claude: `claude-opus-5-5` |
+| `GD_RECEIPT_SCAN_RATE_LIMIT` | Scans allowed per visitor IP | `10/hour` |
 | `GD_BTCPAY_URL` | BTCPay Server base URL | (empty, donations disabled) |
 | `GD_BTCPAY_API_KEY` | BTCPay Server API key | (empty) |
 | `GD_BTCPAY_STORE_ID` | BTCPay Server store ID | (empty) |
+
+### Splitting a receipt by item
+
+At `/receipt` the host takes a photo of the receipt, checks the items that were read from it, adds
+a tip and shares the link. Guests tick what they had and pay for exactly that. Several units can be
+divided between guests, and one item can be split between people. Tax, service and tip are shared
+in proportion to what each person ordered.
+
+- **Reading** is done through 1min.AI or Claude directly, depending on which key is set. If the
+  reply is unusable or the items do not add up to the printed total, the photo is read once more by
+  the retry model, and any remaining difference is shown to the host. Scans can cost API credit and
+  the endpoint is public, so limit what the key can spend. Without a key the host types the items
+  in. 1min.AI lists its image-capable models and their credit costs at
+  <https://api.1min.ai/models?feature=UNIFY_CHAT_WITH_AI>.
+- **Claims are checked on the server** under a row lock, so an item cannot be sold twice. A guest
+  can change their selection until they pay, and the host can release the items of someone who
+  never does.
+- **Photos** are shrunk and stripped of metadata in the browser, sent to the configured AI provider
+  for reading, and stored with the bill. Anyone with the link can see the photo. 1min.AI passes
+  the photo on to the model's maker and does not document how long it keeps uploads.
 
 ### Payment verification (LUD-21)
 
@@ -122,5 +147,9 @@ npm test
 | `POST` | `/api/bills/:code/join` | Join a bill as participant |
 | `PATCH` | `/api/bills/:code/participants/:id/status` | Update participant status |
 | `POST` | `/api/bills/:code/participants/:id/verify` | Check payment settlement via LUD-21 |
+| `DELETE` | `/api/bills/:code/participants/:id` | Release an unpaid guest's items (host only, `X-Host-Token`) |
+| `POST` | `/api/receipts/scan` | Read the items off a receipt photo |
+| `POST` | `/api/receipts` | Create a bill from receipt items |
+| `GET` | `/api/bills/:code/photo` | Get the receipt photo |
 | `POST` | `/api/donations` | Create a BTCPay donation invoice |
 | `GET` | `/api/exchange-rate` | Get current BTC exchange rate |

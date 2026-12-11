@@ -25,6 +25,14 @@ const faq = [
     q: "Can I split a bill in dollars or euros?",
     a: "Yes. Bills can be entered in fiat currency and converted to sats at current rates when each person pays.",
   },
+  {
+    q: "Can everyone pay for what they ordered?",
+    a: "Yes. Take a photo of the receipt and share the link. Each person picks their items and pays for those, plus their part of the tax and tip.",
+  },
+  {
+    q: "What happens to my receipt photo?",
+    a: "It is read by an outside AI service and stored with the bill, so everyone with the link can check it. Location data is removed before the photo leaves your phone.",
+  },
 ];
 
 const jsonLd = {

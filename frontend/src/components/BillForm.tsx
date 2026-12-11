@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import type { BillCreate } from "../api";
+import { CURRENCIES } from "../lib/receipt";
 
 interface Props {
   onSubmit: (data: BillCreate, donationSats: number | null) => Promise<void>;
@@ -92,22 +93,9 @@ export default function BillForm({ onSubmit }: Props) {
             onChange={(e) => setCurrency(e.target.value)}
             className={inputClass}
           >
-            <option value="USD">USD</option>
-            <option value="EUR">EUR</option>
-            <option value="GBP">GBP</option>
-            <option value="JPY">JPY</option>
-            <option value="CNY">CNY</option>
-            <option value="AUD">AUD</option>
-            <option value="CAD">CAD</option>
-            <option value="CHF">CHF</option>
-            <option value="HKD">HKD</option>
-            <option value="SGD">SGD</option>
-            <option value="SEK">SEK</option>
-            <option value="NOK">NOK</option>
-            <option value="KRW">KRW</option>
-            <option value="INR">INR</option>
-            <option value="BRL">BRL</option>
-            <option value="SATS">SATS</option>
+            {CURRENCIES.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
           </select>
         </div>
       </div>

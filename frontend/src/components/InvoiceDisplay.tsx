@@ -11,6 +11,9 @@ interface InvoiceDisplayProps {
   shortCode?: string;
   participantId?: string;
   verifiable?: boolean;
+  /** Already known to be paid, e.g. when the payer reopens the page. */
+  alreadyPaid?: boolean;
+  onPaid?: () => void;
 }
 
 export default function InvoiceDisplay({
@@ -21,16 +24,22 @@ export default function InvoiceDisplay({
   shortCode,
   participantId,
   verifiable = false,
+  alreadyPaid = false,
+  onPaid,
 }: InvoiceDisplayProps) {
   const [copied, setCopied] = useState(false);
-  const [paid, setPaid] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const paid = settled || alreadyPaid;
   const sats = Math.round(msats / 1000);
 
   const pollIds = useMemo(
     () => (verifiable && participantId && !paid ? [participantId] : []),
     [verifiable, participantId, paid],
   );
-  useVerifyPolling(shortCode, pollIds, () => setPaid(true));
+  useVerifyPolling(shortCode, pollIds, () => {
+    setSettled(true);
+    onPaid?.();
+  });
 
   function handleCopy() {
     navigator.clipboard.writeText(bolt11);

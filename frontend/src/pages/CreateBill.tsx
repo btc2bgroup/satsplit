@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { api, type BillCreate } from "../api";
 import BillForm from "../components/BillForm";
+import ModeTabs from "../components/ModeTabs";
 import SEO from "../components/SEO";
 
 export default function CreateBill() {
@@ -33,6 +34,7 @@ export default function CreateBill() {
           Split any bill and settle instantly over the Bitcoin Lightning Network.
         </p>
       </div>
+      <ModeTabs />
       <div className="bg-white border border-gray-200 rounded-xl p-6">
         <BillForm onSubmit={handleCreate} />
       </div>

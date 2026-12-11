@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, type ParticipantOut } from "../api";
+import { formatMoney } from "../lib/receipt";
 import { useVerifyPolling } from "../hooks/useVerifyPolling";
 
 interface Props {
@@ -7,9 +8,12 @@ interface Props {
   participants: ParticipantOut[];
   predefinedNames?: string[] | null;
   onStatusChanged: () => void;
+  /** Receipt bills: show what each guest owes and let the host free unpaid items. */
+  currency?: string;
+  onRelease?: (participantId: string) => Promise<void>;
 }
 
-export default function ParticipantList({ shortCode, participants, predefinedNames, onStatusChanged }: Props) {
+export default function ParticipantList({ shortCode, participants, predefinedNames, onStatusChanged, currency, onRelease }: Props) {
   const [loading, setLoading] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -39,6 +43,18 @@ export default function ParticipantList({ shortCode, participants, predefinedNam
         setErrors((prev) => ({ ...prev, [p.id]: "No payment received yet." }));
       }
       onStatusChanged();
+    } catch (err) {
+      setErrors((prev) => ({ ...prev, [p.id]: (err as Error).message }));
+    } finally {
+      setLoading(null);
+    }
+  }
+
+  async function release(p: ParticipantOut) {
+    setLoading(p.id);
+    setErrors((prev) => ({ ...prev, [p.id]: "" }));
+    try {
+      await onRelease!(p.id);
     } catch (err) {
       setErrors((prev) => ({ ...prev, [p.id]: (err as Error).message }));
     } finally {
@@ -103,6 +119,23 @@ export default function ParticipantList({ shortCode, participants, predefinedNam
                   </button>
                 )}
               </div>
+              {currency && (
+                <p className="text-sm text-gray-500">
+                  {formatMoney(p.share_amount_fiat, currency)}
+                  {!isPaid && onRelease && (
+                    <>
+                      {" · "}
+                      <button
+                        onClick={() => release(p)}
+                        disabled={loading === p.id}
+                        className="underline hover:text-gray-700 disabled:opacity-50"
+                      >
+                        Release items
+                      </button>
+                    </>
+                  )}
+                </p>
+              )}
               {!isPaid && !p.verifiable && (
                 <p className="text-xs text-gray-400">
                   This wallet doesn't support automatic payment verification.

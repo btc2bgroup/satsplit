@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api, type BillOut, type JoinResponse } from "../api";
+import HostReceipt from "../components/HostReceipt";
+import ReceiptClaim from "../components/ReceiptClaim";
 import BillSummary from "../components/BillSummary";
 import JoinForm from "../components/JoinForm";
 import InvoiceDisplay from "../components/InvoiceDisplay";
 import ShareLink from "../components/ShareLink";
 import ParticipantList from "../components/ParticipantList";
+
+const RECEIPT_REFRESH_MS = 10_000;
 
 export default function ViewBill() {
   const { shortCode } = useParams<{ shortCode: string }>();
@@ -41,6 +45,22 @@ export default function ViewBill() {
       .finally(() => setLoading(false));
   }, [shortCode]);
 
+  const isReceipt = !!bill?.items?.length;
+
+  // Guests claim items at the same time, so keep the list reasonably fresh.
+  useEffect(() => {
+    if (!shortCode || !isReceipt) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      api.getBill(shortCode).then(setBill).catch(() => {});
+    }, RECEIPT_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [shortCode, isReceipt]);
+
+  async function refresh() {
+    setBill(await api.getBill(shortCode!));
+  }
+
   async function handleJoin(name: string) {
     const data = await api.joinBill(shortCode!, name);
     setJoinData(data);
@@ -52,6 +72,16 @@ export default function ViewBill() {
 
   if (error || !bill) {
     return <p className="text-center text-red-600">{error || "Bill not found"}</p>;
+  }
+
+  if (isReceipt && !isCreator) {
+    return (
+      <>
+        <title>What did you have? — SatSplit</title>
+        <meta name="robots" content="noindex,nofollow" />
+        <ReceiptClaim bill={bill} onChanged={refresh} />
+      </>
+    );
   }
 
   return (
@@ -73,7 +103,9 @@ export default function ViewBill() {
 
       {isCreator && <ShareLink shortCode={shortCode!} />}
 
-      {isCreator && (bill.participants.length > 0 || bill.participant_names) && (
+      {isReceipt && <HostReceipt bill={bill} onChanged={refresh} />}
+
+      {isCreator && !isReceipt && (bill.participants.length > 0 || bill.participant_names) && (
         <ParticipantList
           shortCode={shortCode!}
           participants={bill.participants}

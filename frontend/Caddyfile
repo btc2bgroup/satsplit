@@ -1,9 +1,19 @@
+{
+	servers {
+		# Keep the visitor's IP from the outer proxy, so the API can rate limit per visitor.
+		trusted_proxies static private_ranges
+	}
+}
+
 :3000 {
 	log {
 		output stdout
 		format json
 	}
 	handle /api/* {
+		request_body {
+			max_size 8MB
+		}
 		reverse_proxy backend:8000
 	}
 	handle {
